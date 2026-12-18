@@ -317,10 +317,23 @@ class LangGraphVideoAgent:
         if values.get("status") in TERMINAL_STATUSES and not snapshot.next:
             return self._snapshot_to_run(snapshot, from_checkpoint=True, task_id=task_id)
 
-        initial = self._initial_state(context, goal, task_id, retrieval, context_segments)
+        # A redelivered job may already be waiting for a human. Only resume()
+        # is allowed to resolve the interrupt. After an exception or process exit,
+        # let LangGraph continue the pending node rather than resubmitting input.
+        if getattr(snapshot, "interrupts", None):
+            return self._snapshot_to_run(snapshot, from_checkpoint=True, task_id=task_id)
+        initial = None if snapshot.next else self._initial_state(context, goal, task_id, retrieval, context_segments)
         self._graph.invoke(initial, config)
         snapshot = self._graph.get_state(config)
         return self._snapshot_to_run(snapshot, from_checkpoint=False, task_id=task_id)
+
+    def committed_review(self, task_id: str) -> GraphRun | None:
+        """Retrieve a finished review after a report or queue write was interrupted."""
+        snapshot = self._graph.get_state(self._config(task_id))
+        values = snapshot.values or {}
+        if values.get("review") and values.get("status") in TERMINAL_STATUSES and not snapshot.next:
+            return self._snapshot_to_run(snapshot, from_checkpoint=True, task_id=task_id)
+        return None
 
     def resume(self, task_id: str, decision: str, note: str = "") -> GraphRun:
         """Resume a thread paused at human_review. Only the review node runs; earlier nodes are not replayed."""

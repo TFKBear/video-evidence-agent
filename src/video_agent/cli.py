@@ -12,6 +12,7 @@ from .context import load_context
 from .graph_agent import LangGraphVideoAgent
 from .llm import DeepSeekClient
 from .report import render_report
+from .queue_cli import add_commands, run_queue
 
 DEFAULT_GOAL = "总结二分查找的前提、步骤、复杂度和常见错误"
 LANGGRAPH_ENGINE = "langgraph"
@@ -47,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
     review.add_argument("--decision", choices=["accept", "reject"], required=True)
     review.add_argument("--note", default="")
     review.add_argument("--report", default="outputs/report.md")
+    add_commands(subparsers, DEFAULT_GOAL)
     return parser
 
 
@@ -160,6 +162,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "review":
         return _run_review(args)
+    if args.command != "analyze":
+        return run_queue(args)
     context = load_context(args.input)
     if args.engine == LEGACY_ENGINE:
         return _run_legacy(args, context)

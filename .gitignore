@@ -6,3 +6,11 @@ __pycache__/
 .env.*
 outputs/*.db
 outputs/*.db-journal
+outputs/queue*/
+*.egg-info/
+build/
+dist/
+outputs/*.db-shm
+outputs/*.db-wal
+outputs/answer.md
+outputs/report.md
