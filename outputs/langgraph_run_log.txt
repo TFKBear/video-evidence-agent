@@ -1,0 +1,41 @@
+video-evidence-agent v0.2.0 LangGraph 实测命令输出摘要（2026-12-18，本机）
+说明：本机无 DEEPSEEK_API_KEY，使用 scripts/mock_deepseek_server.py 作为 OpenAI Chat Completions 兼容的本地 HTTP 服务（每次调用 usage 固定 90 tokens），真实走 CLI、requests HTTP、LangGraph StateGraph、确定性 Critic 与 SQLite 检查点。模型响应为脚本化样例，不代表模型质量。
+
+[1] retry 路径（mock --mode retry, http://127.0.0.1:18765；第 1 轮 Executor 引文不实，第 2 轮收到 Critic 反馈后改正）
+python -m video_agent analyze --input data/demo_binary_search.json --goal "总结二分查找的前提、步骤、复杂度和常见错误" --db outputs/langgraph_checkpoints.db --report outputs/langgraph_demo_report.md --chunk-seconds 120 --top-k 3 --neighbor-radius 1 --max-rounds 2
+engine=langgraph task_id=f027ff81c1fea6c4 status=completed rounds=2 from_checkpoint=False
+claims=2 llm_calls=3 total_tokens=270
+report=outputs\langgraph_demo_report.md
+
+[2] 同命令重跑（复用终态检查点）
+engine=langgraph task_id=f027ff81c1fea6c4 status=completed rounds=2 from_checkpoint=True
+claims=2 llm_calls=0 total_tokens=0
+report=outputs\langgraph_demo_report.md
+
+[3] 超限路径（mock --mode exhausted, http://127.0.0.1:18766；两轮 Executor 均引文不实，达 max_rounds=2）
+python -m video_agent analyze --input data/demo_binary_search.json --goal "总结二分查找的前提、步骤、复杂度和常见错误" --db outputs/langgraph_review.db --report outputs/langgraph_review_report.md --chunk-seconds 120 --top-k 3 --neighbor-radius 1 --max-rounds 2
+engine=langgraph task_id=f027ff81c1fea6c4 status=pending_review rounds=2 from_checkpoint=False
+claims=1 llm_calls=3 total_tokens=270
+review_pending: 达到最大重试轮次仍未通过 Critic，等待人工复核
+warning: claim #1: segment s3: quote not found verbatim in ASR text
+review: python -m video_agent review --db outputs/langgraph_review.db --task-id f027ff81c1fea6c4 --decision accept --note "人工确认保留警告" --report outputs/langgraph_review_report.md
+（此路径不写最终报告：report 文件未生成）
+
+[4] 独立进程恢复（review 子命令；新进程读同一 SQLite 检查点，Command(resume=...) 接受并保留警告）
+python -m video_agent review --db outputs/langgraph_review.db --task-id f027ff81c1fea6c4 --decision accept --note "人工确认保留警告" --report outputs/langgraph_review_report.md
+engine=langgraph task_id=f027ff81c1fea6c4 status=accepted_with_warnings rounds=2 review=accept
+report=outputs\langgraph_review_report.md
+（恢复过程不重放 plan/execute/critic，不新增模型调用）
+
+[5] happy 路径（mock --mode happy, http://127.0.0.1:18767；临时库）
+engine=langgraph task_id=f027ff81c1fea6c4 status=completed rounds=1 from_checkpoint=False
+claims=2 llm_calls=2 total_tokens=180
+
+[6] legacy 兼容对照（--engine legacy, mock --mode retry, 临时库）
+engine=legacy task_id=34ef2d460521e928 rounds=2 passed=True from_checkpoint=False
+claims=2 llm_calls=3 total_tokens=270
+
+[7] pytest（PYTEST_DISABLE_PLUGIN_AUTOLOAD=1，PYTHONPATH=src）
+17 passed, 1 skipped in 2.75s
+（1 skipped 为 tests/test_integration_deepseek.py，无 DEEPSEEK_API_KEY）
+另（首轮开发验证）：新增 tests/test_graph_agent.py 单独运行 7 passed in 2.76s。

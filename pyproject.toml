@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "video-evidence-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "A lightweight, evidence-grounded long-video analysis agent using DeepSeek JSON mode, deterministic citation checks and SQLite checkpoints."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-dependencies = ["requests>=2.31"]
+dependencies = ["requests>=2.31", "langgraph>=1.0", "langgraph-checkpoint-sqlite>=2.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

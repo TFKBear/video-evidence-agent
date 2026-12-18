@@ -1,2 +1,4 @@
 requests>=2.31
+langgraph>=1.0
+langgraph-checkpoint-sqlite>=2.0
 pytest>=8
